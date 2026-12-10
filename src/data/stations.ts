@@ -54,6 +54,11 @@ export const categories: Category[] = [
     label: "Funk & Soul",
     blurb: "Funk, soul, rare grooves and old-school cuts.",
   },
+  {
+    id: "calcio",
+    label: "Calcio & Viola",
+    blurb: "Fiorentina talk, phone-ins and match commentary from Florence.",
+  },
 ];
 
 export const stations: Station[] = [
@@ -317,6 +322,19 @@ export const stations: Station[] = [
     accent: "#cc7722",
     cors: true,
     tags: ["funk", "soul", "hip-hop"],
+  },
+
+  // — Calcio & Viola —
+  {
+    id: "radio-firenze-viola",
+    name: "Radio Firenze Viola",
+    location: "Firenze",
+    blurb: "All Fiorentina, all day. Viola talk, phone-ins and live match radio.",
+    category: "calcio",
+    stream: "https://stream.tmwradio.com/rfviola.mp3",
+    accent: "#6a2c91",
+    cors: true,
+    tags: ["fiorentina", "calcio", "talk"],
   },
 ];
 
