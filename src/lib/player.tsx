@@ -39,6 +39,19 @@ const LS_VOL = "radio:volume";
 
 const isHls = (url: string) => url.includes(".m3u8");
 
+/**
+ * Web Audio routing (for the real spectrum) is desktop-only. On phones the OS
+ * audio session can be taken by another app (an Instagram reel, a call); when
+ * it comes back the AudioContext has been interrupted and often runs at a
+ * different hardware sample rate, and WebKit resamples the media element into
+ * robotic, glitchy audio. iOS also suspends AudioContexts in the background.
+ * A plain <audio> element is handled natively in both cases, so phones always
+ * use it and the visualizer falls back to its simulated mode.
+ */
+const webAudioSafe = () =>
+  typeof window !== "undefined" &&
+  !window.matchMedia("(any-pointer: coarse)").matches;
+
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
   // Two elements: `cors` is routed through Web Audio for a real spectrum;
   // `plain` plays everything else untouched so a non-CORS stream is never
@@ -52,6 +65,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const analyserRef = useRef<AnalyserNode | null>(null);
   const analysingRef = useRef(false); // current station is real-data (CORS)
   const fellBackRef = useRef(false); // guard against fallback loops
+  // Cleared for the rest of the session if the AudioContext is ever
+  // interrupted: after that its output can't be trusted to sound right.
+  const webAudioOkRef = useRef(true);
 
   const currentIdRef = useRef<string | null>(null);
   const volumeRef = useRef(0.8);
@@ -180,6 +196,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       analyser.smoothingTimeConstant = 0.82;
       source.connect(analyser);
       analyser.connect(ctx.destination);
+      // WebKit reports "interrupted" when the OS takes the audio session.
+      // Stop routing through Web Audio from then on; the next play uses the
+      // plain element.
+      ctx.addEventListener("statechange", () => {
+        if ((ctx.state as string) !== "interrupted") return;
+        webAudioOkRef.current = false;
+        analysingRef.current = false;
+        if (activeRef.current === cors) cors.pause();
+      });
       ctxRef.current = ctx;
       analyserRef.current = analyser;
     } catch {
@@ -193,7 +218,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       hlsRef.current = null;
       fellBackRef.current = false;
 
-      const useCors = Boolean(station.cors) && !isHls(station.stream);
+      const useCors =
+        Boolean(station.cors) &&
+        !isHls(station.stream) &&
+        webAudioOkRef.current &&
+        webAudioSafe();
       const el = useCors ? corsRef.current : plainRef.current;
       const other = useCors ? plainRef.current : corsRef.current;
       if (!el) return;
